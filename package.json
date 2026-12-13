@@ -1,7 +1,7 @@
 {
   "name": "eye-orbit-router",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "main": "electron/main.cjs",
   "type": "module",
   "scripts": {
@@ -60,5 +60,5 @@
       "artifactName": "EYE-Orbit-${version}-Windows-x64.${ext}"
     }
   },
-  "description": "EYE Orbit \u2014 desktop LLM router for Claude, ChatGPT/Codex and Gemini"
+  "description": "EYE Orbit — desktop LLM router for Claude, ChatGPT/Codex and Gemini"
 }
