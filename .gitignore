@@ -1,0 +1,14 @@
+node_modules/
+dist/
+release/
+.wrangler/
+.dev.vars
+.dev.vars.*
+.data-encryption-key
+.env.local
+*.enc
+oauth-client.env
+.DS_Store
+.env
+.env.*
+!.env.example

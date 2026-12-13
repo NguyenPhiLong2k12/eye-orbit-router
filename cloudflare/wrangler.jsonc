@@ -1,0 +1,17 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "eye-orbit-sync",
+	"main": "src/index.js",
+	"compatibility_date": "2026-12-13",
+	"workers_dev": true,
+	"vars": {
+		"GOOGLE_CLIENT_ID": "215358562691-lrligbgosk3pi6vu4fubrt87b6gsg9tf.apps.googleusercontent.com"
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "eye-orbit-sync",
+			"database_id": "58b9f85d-7cb1-4387-b93d-b3b3c3e0a3a9"
+		}
+	]
+}
