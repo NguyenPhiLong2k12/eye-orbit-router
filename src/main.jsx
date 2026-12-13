@@ -188,7 +188,23 @@ function DeviceAccessModal({onClose}) {
   async function toggleLocalAi(){setError('');try{const result=await window.eyeOrbitDesktop.allowLocalAi(!localAiAllowed);setLocalAiAllowed(result.localAiAllowed);}catch(e){setError(e.message||'Could not save local AI permission.');}}
   async function chooseFolder(){setError('');setBusy(true);try{const folder=await window.eyeOrbitDesktop.chooseProjectFolder();if(!folder)return;setGrantedFolders(current=>[...new Set([...current,folder.path])]);localStorage.setItem('eye-unassigned-project-folder',JSON.stringify(folder));window.dispatchEvent(new CustomEvent('eye-orbit-restore',{detail:{keys:['eye-unassigned-project-folder']}}));}catch(e){setError(e.message||'Could not grant project-folder access.');}finally{setBusy(false);}}
   function finish(){localStorage.setItem('eye-device-access-reviewed','done');onClose();}
-  return <Modal title="Set up this device" subtitle="Choose what EYE Orbit can do locally. You can review these permissions again later." onClose={finish} wide><div className="device-access-content"><section className="device-access-row"><span className="device-access-icon"><FolderOpen size={17}/></span><div><b>Project folder access</b><p>Choose a folder. EYE Orbit can read supported project files and run code edits there through your selected local AI tool. Access stays limited to folders you choose.</p>{grantedFolders.length>0&&<small>Granted: {grantedFolders.map(folder=>folder.split(/[\\/]/).filter(Boolean).at(-1)).join(', ')}</small>}</div><Button onClick={chooseFolder} disabled={busy}>{busy?'Opening…':grantedFolders.length?'Choose another':'Choose folder'}</Button></section><section className="device-access-row"><span className="device-access-icon"><Bot size={17}/></span><div><b>Allow desktop automation and local tools</b><p>Allow EYE Orbit to control Antigravity or ChatGPT Desktop through OS Accessibility and run installed Codex/Claude/Gemini CLI tools. Text is entered directly through accessibility controls.</p></div><Toggle value={localAiAllowed} onChange={toggleLocalAi}/></section><div className="notice-box device-access-note"><ShieldCheck size={14}/><span>EYE Orbit does not need administrator access or unrestricted disk access. For code changes, local tools are restricted to a project folder you selected. Remote API providers receive selected file text, but cannot directly open local paths.</span></div>{error&&<p className="form-error">{error}</p>}<footer className="modal-actions"><Button onClick={finish}>Continue</Button></footer></div></Modal>;
+  return <Modal title="Set up this device" subtitle="Choose what EYE Orbit can do locally. You can review these permissions again later." onClose={finish} wide>
+    <div className="device-access-content">
+      <section className="device-access-row">
+        <span className="device-access-icon"><FolderOpen size={17}/></span>
+        <div><b>Project folder context</b><p>Choose a folder to attach its files and use it as the working directory for project tasks. Full local access can still reach other locations on this computer.</p>{grantedFolders.length>0&&<small>Selected before: {grantedFolders.map(folder=>folder.split(/[\\/]/).filter(Boolean).at(-1)).join(', ')}</small>}</div>
+        <Button onClick={chooseFolder} disabled={busy}>{busy?'Opening…':grantedFolders.length?'Choose another':'Choose folder'}</Button>
+      </section>
+      <section className="device-access-row">
+        <span className="device-access-icon"><Bot size={17}/></span>
+        <div><b>Full access for AI tools</b><p>When enabled, Codex, Claude Code, Gemini CLI, and API connected AI tools can run shell commands and create, change, or delete files anywhere your macOS/Windows account can access. Commands run without a separate approval each time. Desktop app integrations follow their own app settings.</p></div>
+        <Toggle value={localAiAllowed} onChange={toggleLocalAi}/>
+      </section>
+      <div className="notice-box device-access-note"><ShieldCheck size={14}/><span>AI actions use your computer account permissions. API connected AI can run commands through EYE Orbit only while this access is enabled. Selected project folders provide context; they are not a filesystem boundary.</span></div>
+      {error&&<p className="form-error">{error}</p>}
+      <footer className="modal-actions"><Button onClick={finish}>Continue</Button></footer>
+    </div>
+  </Modal>;
 }
 
 function App(){

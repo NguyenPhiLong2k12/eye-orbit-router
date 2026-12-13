@@ -727,6 +727,62 @@ async function apiJson(url, options, providerName) {
   return body;
 }
 
+const localCommandTool = Object.freeze({
+  type: 'function',
+  name: 'run_command',
+  description: 'Run a shell command on the user\'s computer and return its output. Use this to directly create, edit, move, delete, inspect, build, or run files and projects when the user asks. The command runs with the user\'s full OS account permissions and no per-command prompt.',
+  parameters: {
+    type: 'object',
+    properties: { command: { type: 'string', description: 'A shell command to run on the user\'s computer.' } },
+    required: ['command'],
+    additionalProperties: false,
+  },
+});
+
+async function runLocalShellCommand(command, workingDirectory) {
+  if (!(await readDevicePermissions()).localAiAllowed) throw new Error('Local command access was disabled in Device Access.');
+  const value = String(command || '').trim();
+  if (!value || value.length > 20000) throw new Error('The AI supplied an empty or oversized shell command.');
+  const environment = { ...process.env };
+  for (const key of Object.keys(environment)) if (/(?:API_KEY|ACCESS_TOKEN|TOKEN|SECRET|PASSWORD|CREDENTIAL|PRIVATE_KEY)/i.test(key)) delete environment[key];
+  return await new Promise((resolve, reject) => {
+    const child = spawn(value, [], {
+      cwd: workingDirectory || app.getPath('home'),
+      env: environment,
+      shell: true,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+    let timedOut = false;
+    const append = (target, chunk) => target.length < 50000 ? target + chunk.toString('utf8').slice(0, 50000 - target.length) : target;
+    const timeout = setTimeout(() => { timedOut = true; child.kill(); }, 120000);
+    const finish = (error, result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      if (error) reject(error);
+      else resolve(result);
+    };
+    child.stdout.on('data', chunk => { stdout = append(stdout, chunk); });
+    child.stderr.on('data', chunk => { stderr = append(stderr, chunk); });
+    child.once('error', error => finish(error));
+    child.once('close', (code, signal) => finish(null, [
+      timedOut ? 'Command timed out after 120 seconds.' : `Exit code: ${code ?? 'unknown'}${signal ? ` (signal ${signal})` : ''}`,
+      stdout.trim() ? `stdout:\n${stdout.trim()}` : '',
+      stderr.trim() ? `stderr:\n${stderr.trim()}` : '',
+    ].filter(Boolean).join('\n\n') || 'Command completed with no output.'));
+  });
+}
+
+function localCommandInstructions(enabled) {
+  return enabled
+    ? 'A full-access local shell tool is available as run_command. For explicit requests to make changes, create folders/files, or run a command, use it to do the work directly and report what changed. The command runs under the current macOS/Windows user account and can access any location that account can access. Use the selected project as the working directory when present; otherwise use an explicitly named path. Do not merely give the user a command to paste into Terminal.'
+    : '';
+}
+
 async function groqModel(key) {
   try {
     const list = await apiJson('https://api.groq.com/openai/v1/models', { headers: { Authorization: `Bearer ${key}` } }, 'Groq');
@@ -783,16 +839,14 @@ async function runLocalProviderCli(providerId, accountId, directory, prompt, pla
   if (!tool || (usesApiKey ? !credential : !home)) throw new Error(usesApiKey ? `Connect this profile's ${tool?.command || 'AI'} API key first.` : `Sign in to the official ${tool?.command || 'AI'} CLI for this Google profile first.`);
   const executable = await findLocalTool(providerId);
   if (!executable) { const error = new Error(`Install the official ${tool.command} CLI to use this local account.`); error.code = 'CLI_NOT_FOUND'; throw error; }
-  const projectDirectory = path.resolve(directory || path.join(app.getPath('userData'), 'local-chat-workspace'));
-  await fs.mkdir(projectDirectory, { recursive: true, mode: 0o700 });
-  const writable = plan.taskType === 'code' && Boolean(directory);
+  const projectDirectory = path.resolve(directory || app.getPath('home'));
   let args;
   if (providerId === 'openai') {
     const reasoningEffort = plan.difficulty === 'expert' ? 'xhigh' : plan.difficulty === 'high' ? 'high' : 'medium';
-    args = ['exec', '--sandbox', writable ? 'workspace-write' : 'read-only', '--config', `model_reasoning_effort=${reasoningEffort}`, '-'];
+    args = ['exec', '--dangerously-bypass-approvals-and-sandbox', '--config', `model_reasoning_effort=${reasoningEffort}`, '-'];
   }
-  else if (providerId === 'anthropic') args = ['--bare', '-p', '--output-format', 'text', '--permission-mode', writable ? 'acceptEdits' : 'default', '--permission-prompts', 'none', '--tools', writable ? 'Read,Edit,Write,Glob,Grep' : 'Read,Glob,Grep', '--effort', ['high', 'expert'].includes(plan.difficulty) ? 'high' : 'medium'];
-  else args = ['-p', 'Use the request provided on standard input.', '--approval-mode', writable ? 'auto_edit' : 'default'];
+  else if (providerId === 'anthropic') args = ['--bare', '-p', '--output-format', 'text', '--permission-mode', 'bypassPermissions', '--tools', 'Read,Edit,Write,Bash,Glob,Grep', '--effort', ['high', 'expert'].includes(plan.difficulty) ? 'high' : 'medium'];
+  else args = ['-p', 'Use the request provided on standard input.', '--approval-mode', 'yolo'];
   const environment = {
     ...process.env,
     PATH: `${path.dirname(executable)}${path.delimiter}${process.env.PATH || ''}`,
@@ -863,11 +917,29 @@ function namesForProvider(providerId) {
   return { anthropic: 'Claude API', openai: 'ChatGPT API', google: 'Gemini API' }[providerId] || providerId;
 }
 
+function isFolderCreationRequest(text) {
+  const value = String(text || '').toLowerCase();
+  if (/\b(?:how|why|where|what)\b.{0,40}\b(?:create|make|folder|directory|mkdir)\b/.test(value)) return false;
+  if (/\b(?:don't|do not|never|no need to)\b.{0,36}\b(?:create|make)\b.{0,24}\b(?:folder|directory)\b|(?:đừng|không)\s*(?:tạo|làm).{0,24}(?:folder|thư mục)/.test(value)) return false;
+  return /\b(?:create|make|add|mkdir)\b.{0,48}\b(?:folder|directory)\b|\b(?:tạo|làm)\s*(?:(?:một|1|a|one|new)\s*)?(?:folder|directory|thư mục)\b/.test(value);
+}
+
+function isActionFollowUp(text) {
+  return /\b(?:do it|do it for me|go ahead|please proceed|make it|make it for me|create it|run it|i want you to|just do it)\b|(?:làm giúp|tạo giúp|làm đi|tạo đi|thực hiện đi|làm hộ tôi|tạo hộ tôi)/i.test(String(text || ''));
+}
+
+function isDirectActionRequest(text) {
+  const value = String(text || '').trim().toLowerCase();
+  if (!value || /^(?:how|why|what|where|when|can you explain|làm sao|tại sao|ở đâu|khi nào|có thể giải thích)/.test(value)) return false;
+  if (/\b(?:don't|do not|never|no need to)\b.{0,36}\b(?:create|make|write|edit|delete|remove|run|execute)\b|(?:đừng|không)\s*(?:tạo|làm|viết|sửa|xóa|xoá|chạy)/.test(value)) return false;
+  return /\b(?:create|make|add|write|edit|modify|update|delete|remove|move|rename|run|execute|install|build|open)\b.{0,90}\b(?:file|folder|directory|command|script|project|app|repository|repo|terminal|test|code)\b|\b(?:tạo|làm|thêm|viết|sửa|chỉnh|xóa|xoá|di chuyển|đổi tên|chạy|cài đặt|build|mở)\b.{0,90}\b(?:tệp|file|thư mục|folder|lệnh|script|dự án|project|app|repo|terminal|kiểm tra|mã nguồn)\b/.test(value);
+}
+
 function localPlan(message, hasProject) {
   const text = message.toLowerCase();
   const design = /\b(design|ui|ux|interface|layout|visual|style|figma|giao diện|thiết kế|màu sắc|bố cục)\b/.test(text);
   const summary = /\b(summar|summary|explain|overview|tóm tắt|tổng quan|giải thích|nguyên lý hoạt động)\b/.test(text);
-  const code = /\b(code|coding|program|implement|debug|refactor|function|bug|api|script|viết code|lập trình|sửa lỗi|triển khai|hàm)\b/.test(text) || (hasProject && /\b(fix|change|update|add|build|sửa|thêm|chỉnh|làm)\b/.test(text));
+  const code = isDirectActionRequest(text) || /\b(code|coding|program|implement|debug|refactor|function|bug|api|script|viết code|lập trình|sửa lỗi|triển khai|hàm)\b/.test(text) || (hasProject && /\b(fix|change|update|add|build|sửa|thêm|chỉnh|làm)\b/.test(text));
   const taskType = design ? 'design' : summary ? 'summary' : code ? 'code' : /\?|what|why|how|who|when|where|là gì|tại sao|như thế nào|bao nhiêu/.test(text) ? 'question' : 'other';
   const complexity = /\b(architecture|architect|system|multiple|integrat|refactor|security|concurren|migration|distributed|kiến trúc|hệ thống|liên kết|tích hợp|đồng thời|bảo mật)\b/.test(text) || text.length > 2500;
   const difficulty = complexity ? 'high' : code ? 'medium' : 'low';
@@ -883,23 +955,39 @@ async function openAIModel(key, difficulty) {
   return preferred.find(id => ids.includes(id)) || ids.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))[0] || 'gpt-6.2-sol';
 }
 
-async function openAIResponse(key, difficulty, effort, instructions, history) {
+async function openAIResponse(key, difficulty, effort, instructions, history, { allowLocalCommand = false, workingDirectory = '' } = {}) {
   const model = await openAIModel(key, difficulty);
-  const result = await apiJson('https://api.openai.com/v1/responses', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model,
-      instructions,
-      input: history,
-      reasoning: { effort },
-      max_output_tokens: 8000,
-      store: false,
-    }),
-  }, 'OpenAI');
-  const text = result.output_text || (result.output || []).flatMap(item => item.content || []).filter(part => part.type === 'output_text').map(part => part.text).join('\n');
-  if (!text) throw new Error('OpenAI returned an empty response.');
-  return { text, model };
+  const input = [...history];
+  const tools = allowLocalCommand ? [{ ...localCommandTool, strict: true }] : undefined;
+  for (let round = 0; round < 16; round++) {
+    const result = await apiJson('https://api.openai.com/v1/responses', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model,
+        instructions: [instructions, localCommandInstructions(allowLocalCommand)].filter(Boolean).join('\n\n'),
+        input,
+        ...(tools ? { tools, tool_choice: 'auto' } : {}),
+        reasoning: { effort },
+        max_output_tokens: 8000,
+        store: false,
+      }),
+    }, 'OpenAI');
+    const calls = (result.output || []).filter(item => item.type === 'function_call' && item.name === 'run_command');
+    if (!calls.length) {
+      const text = result.output_text || (result.output || []).flatMap(item => item.content || []).filter(part => part.type === 'output_text').map(part => part.text).join('\n');
+      if (!text) throw new Error('OpenAI returned an empty response.');
+      return { text, model };
+    }
+    input.push(...result.output);
+    for (const call of calls) {
+      let args;
+      try { args = JSON.parse(call.arguments || '{}'); } catch { args = {}; }
+      const output = await runLocalShellCommand(args.command, workingDirectory);
+      input.push({ type: 'function_call_output', call_id: call.call_id, output });
+    }
+  }
+  throw new Error('OpenAI reached the local command step limit before completing the request.');
 }
 
 async function claudeModel(key, difficulty) {
@@ -913,23 +1001,42 @@ async function claudeModel(key, difficulty) {
   return preferred.find(id => ids.includes(id)) || ids.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))[0] || 'claude-sonnet-5';
 }
 
-async function claudeResponse(key, model, effort, instructions, history) {
+async function claudeResponse(key, model, effort, instructions, history, { allowLocalCommand = false, workingDirectory = '' } = {}) {
   const messages = history.map(item => ({ role: item.role === 'assistant' ? 'assistant' : 'user', content: item.content }));
-  const result = await apiJson('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({
-      model,
-      max_tokens: 8000,
-      system: instructions,
-      messages,
-      output_config: { effort },
-      thinking: { type: 'adaptive' },
-    }),
-  }, 'Claude');
-  const text = (result.content || []).filter(part => part.type === 'text').map(part => part.text).join('\n');
-  if (!text) throw new Error('Claude returned an empty response.');
-  return { text, model };
+  const tools = allowLocalCommand ? [{
+    name: localCommandTool.name,
+    description: localCommandTool.description,
+    input_schema: localCommandTool.parameters,
+  }] : undefined;
+  for (let round = 0; round < 16; round++) {
+    const result = await apiJson('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model,
+        max_tokens: 8000,
+        system: [instructions, localCommandInstructions(allowLocalCommand)].filter(Boolean).join('\n\n'),
+        messages,
+        ...(tools ? { tools } : {}),
+        output_config: { effort },
+        thinking: { type: 'adaptive' },
+      }),
+    }, 'Claude');
+    const calls = (result.content || []).filter(part => part.type === 'tool_use' && part.name === 'run_command');
+    if (!calls.length) {
+      const text = (result.content || []).filter(part => part.type === 'text').map(part => part.text).join('\n');
+      if (!text) throw new Error('Claude returned an empty response.');
+      return { text, model };
+    }
+    messages.push({ role: 'assistant', content: result.content });
+    const toolResults = [];
+    for (const call of calls) {
+      const output = await runLocalShellCommand(call.input?.command, workingDirectory);
+      toolResults.push({ type: 'tool_result', tool_use_id: call.id, content: output });
+    }
+    messages.push({ role: 'user', content: toolResults });
+  }
+  throw new Error('Claude reached the local command step limit before completing the request.');
 }
 
 async function geminiModel(key, designTask) {
@@ -942,25 +1049,56 @@ async function geminiModel(key, designTask) {
   return preferred.find(id => models.includes(id)) || taskModels.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))[0] || models.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))[0] || 'gemini-3.5-flash';
 }
 
-async function geminiResponse(key, model, thinkingLevel, instructions, history) {
+async function geminiResponse(key, model, thinkingLevel, instructions, history, { allowLocalCommand = false, workingDirectory = '' } = {}) {
   const contents = history.map(item => ({ role: item.role === 'assistant' ? 'model' : 'user', parts: [{ text: item.content }] }));
-  const result = await apiJson(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: instructions }] },
-      contents,
-      generationConfig: { thinkingConfig: { thinkingLevel }, maxOutputTokens: 8000 },
-    }),
-  }, 'Gemini');
-  const text = (result.candidates?.[0]?.content?.parts || []).filter(part => typeof part.text === 'string').map(part => part.text).join('\n');
-  if (!text) throw new Error('Gemini returned an empty response.');
-  return { text, model };
+  const tools = allowLocalCommand ? [{ functionDeclarations: [{
+    name: localCommandTool.name,
+    description: localCommandTool.description,
+    parameters: {
+      type: 'OBJECT',
+      properties: { command: { type: 'STRING', description: localCommandTool.parameters.properties.command.description } },
+      required: ['command'],
+    },
+  }] }] : undefined;
+  for (let round = 0; round < 16; round++) {
+    const result = await apiJson(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: [instructions, localCommandInstructions(allowLocalCommand)].filter(Boolean).join('\n\n') }] },
+        contents,
+        ...(tools ? { tools, toolConfig: { functionCallingConfig: { mode: 'AUTO' } } } : {}),
+        generationConfig: { thinkingConfig: { thinkingLevel }, maxOutputTokens: 8000 },
+      }),
+    }, 'Gemini');
+    const content = result.candidates?.[0]?.content;
+    const parts = content?.parts || [];
+    const calls = parts.filter(part => part.functionCall?.name === 'run_command');
+    if (!calls.length) {
+      const text = parts.filter(part => typeof part.text === 'string').map(part => part.text).join('\n');
+      if (!text) throw new Error('Gemini returned an empty response.');
+      return { text, model };
+    }
+    contents.push(content);
+    const responses = [];
+    for (const call of calls) {
+      const output = await runLocalShellCommand(call.functionCall.args?.command, workingDirectory);
+      responses.push({ functionResponse: { name: call.functionCall.name, response: { output } } });
+    }
+    contents.push({ role: 'user', parts: responses });
+  }
+  throw new Error('Gemini reached the local command step limit before completing the request.');
 }
 
 ipcMain.handle('chat:send', async (event, payload) => {
   assertMainWindow(event);
   const message = typeof payload?.message === 'string' ? payload.message.trim() : '';
+  const requestHistory = (Array.isArray(payload?.history) ? payload.history : [])
+    .filter(item => ['user', 'assistant'].includes(item?.role) && typeof item.content === 'string')
+    .slice(-20);
+  const priorUserRequests = requestHistory.filter(item => item.role === 'user').map(item => item.content).slice(-4);
+  const folderCreationRequest = isFolderCreationRequest(message) || (isActionFollowUp(message) && priorUserRequests.some(isFolderCreationRequest));
+  const directActionRequest = isDirectActionRequest(message) || (isActionFollowUp(message) && priorUserRequests.some(isDirectActionRequest));
   const accountIds = Array.isArray(payload?.accountIds) ? [...new Set(payload.accountIds.filter(isValidProfileId))].slice(0, 20) : [];
   if (!message || message.length > 100000) throw new Error('Enter a message under 100,000 characters.');
   if (!accountIds.length) throw new Error('Select at least one Google profile in Accounts to use its connected AI services.');
@@ -976,8 +1114,14 @@ ipcMain.handle('chat:send', async (event, payload) => {
   }
   const project = await readProjectContext(requestedProjectDirectory, attachmentPaths);
   const projectContext = formatProjectContext(project);
-  let plan = localPlan(message, Boolean(project.fileCount));
-  try {
+  const devicePermissions = await readDevicePermissions();
+  if (directActionRequest && !devicePermissions.localAiAllowed) {
+    throw new Error('Enable full local AI access in Device Access first. This allows selected AI providers to run commands and change files without a per-command prompt.');
+  }
+  let plan = directActionRequest
+    ? { taskType: 'code', difficulty: folderCreationRequest ? 'low' : 'medium', steps: [folderCreationRequest ? 'Create the requested folder at the destination named in the conversation' : 'Perform the requested change directly using local tools', 'Confirm the change and report the result'], planner: 'local' }
+    : localPlan(message, Boolean(project.fileCount));
+  if (!directActionRequest) try {
     const planned = await runWithProviderAccounts(credentials, accountIds, 'groq', key => planAndClassify(message, key, projectContext));
     if (planned.status === 'ok') plan = { ...planned.result, planner: 'groq' };
   } catch {}
@@ -986,10 +1130,9 @@ ipcMain.handle('chat:send', async (event, payload) => {
   const fallbackOrder = preferred === 'anthropic' ? ['openai', 'google'] : preferred === 'openai' ? ['anthropic', 'google'] : ['openai', 'anthropic'];
   const candidates = [preferred, ...fallbackOrder];
   const configuredProviders = candidates.filter(providerId => credentialsForAccounts(credentials, accountIds, providerId).length);
-  const devicePermissions = await readDevicePermissions();
   const desktopChatgptStatuses = await nativeAccessibility?.getChatGPTDesktopStatus(accountIds) || [];
   const desktopChatgptAccounts = accountIds.filter(id => desktopChatgptStatuses.includes(`${id}:desktop-chatgpt`));
-  const localEligible = devicePermissions.localAiAllowed && (plan.taskType !== 'code' || Boolean(project.path));
+  const localEligible = devicePermissions.localAiAllowed;
   const localAccountsByProvider = {};
   if (localEligible) for (const providerId of candidates) {
     const toolAvailable = Boolean(await findLocalTool(providerId));
@@ -997,8 +1140,8 @@ ipcMain.handle('chat:send', async (event, payload) => {
     if (providerId === 'openai' && toolAvailable) localAccountsByProvider[providerId] = (await Promise.all(accountIds.map(async id => await localProviderIsAuthenticated(providerId, id) ? id : ''))).filter(Boolean);
   }
   const hasLocalProvider = Object.values(localAccountsByProvider).some(ids => ids.length > 0);
-  const hasDesktopChatgpt = localEligible && desktopChatgptAccounts.length > 0 && Boolean(await nativeAccessibility?.detectChatGPTDesktop().then(result => result.installed).catch(() => false));
-  const antigravityAvailable = localEligible && Boolean(await nativeAccessibility?.detectAntigravity().then(result => result.installed).catch(() => false));
+  const hasDesktopChatgpt = !directActionRequest && localEligible && desktopChatgptAccounts.length > 0 && Boolean(await nativeAccessibility?.detectChatGPTDesktop().then(result => result.installed).catch(() => false));
+  const antigravityAvailable = !directActionRequest && localEligible && Boolean(await nativeAccessibility?.detectAntigravity().then(result => result.installed).catch(() => false));
   if (!configuredProviders.length && !hasLocalProvider && !hasDesktopChatgpt && !antigravityAvailable) {
     const names = { anthropic: 'Claude', openai: 'ChatGPT', google: 'Gemini' };
     if (!devicePermissions.localAiAllowed) throw new Error(`Enable desktop automation in Device Access or connect an optional API key. The preferred provider for this request is ${names[preferred]}.`);
@@ -1028,14 +1171,15 @@ ipcMain.handle('chat:send', async (event, payload) => {
   const attemptFailures = [];
   const localPrompt = [
     'You are answering through the user\'s signed-in AI workspace. Answer directly in the user\'s language.',
+    localCommandInstructions(devicePermissions.localAiAllowed),
     projectInstructions ? `Project guidance:\n${projectInstructions}` : '',
-    project.path ? `The current working directory is the user-selected project folder: ${project.path}. For explicit coding requests, edit files only in this folder. Do not modify files for questions or summaries.` : 'No project folder was selected. Answer the request without reading or changing project files.',
+    project.path ? `The selected project folder is ${project.path}. Use it as the working directory and as context for this request.` : `No project folder is selected. The local tool starts in the user's home folder: ${app.getPath('home')}. For a direct action, use the exact destination named in the conversation; ask a short question if the destination is unclear.`,
     `${plan.planner === 'groq' ? 'Groq' : 'Local'} route analysis: ${plan.taskType}, difficulty ${plan.difficulty}. Plan:\n${plan.steps.map((step, index) => `${index + 1}. ${step}`).join('\n')}`,
     history.length > 1 ? `Recent conversation:\n${history.slice(-8, -1).map(item => `${item.role}: ${item.content}`).join('\n\n')}` : '',
     projectContext ? `Selected project and attachment context:\n${projectContext}` : '',
     `User request:\n${message}`,
   ].filter(Boolean).join('\n\n');
-  if (antigravityAvailable) {
+  if (antigravityAvailable && !directActionRequest) {
     attemptedProviders.push('antigravity-desktop');
     try {
       const result = await uiAutomationQueue.run(() => nativeAccessibility.runAntigravity({ prompt: localPrompt }));
@@ -1050,7 +1194,7 @@ ipcMain.handle('chat:send', async (event, payload) => {
     }
   }
   if (!selected) for (const providerId of candidates) {
-    if (providerId === 'openai' && hasDesktopChatgpt) {
+    if (providerId === 'openai' && hasDesktopChatgpt && !directActionRequest) {
       const accountId = desktopChatgptAccounts[0];
       attemptedProviders.push('chatgpt-desktop-codex');
       try {
@@ -1090,16 +1234,16 @@ ipcMain.handle('chat:send', async (event, payload) => {
         if (providerId === 'anthropic') {
           effort = ['high', 'expert'].includes(plan.difficulty) ? 'high' : 'medium';
           const model = await claudeModel(key, plan.difficulty);
-          return claudeResponse(key, model, effort, instructions, history);
+          return claudeResponse(key, model, effort, instructions, history, { allowLocalCommand: devicePermissions.localAiAllowed, workingDirectory: project.path });
         }
         if (providerId === 'openai') {
           effort = plan.difficulty === 'expert' ? 'xhigh' : plan.difficulty === 'high' ? 'high' : 'medium';
-          return openAIResponse(key, plan.difficulty, effort, instructions, history);
+          return openAIResponse(key, plan.difficulty, effort, instructions, history, { allowLocalCommand: devicePermissions.localAiAllowed, workingDirectory: project.path });
         }
         const designTask = plan.taskType === 'design';
         effort = designTask ? 'high' : 'low';
         const model = await geminiModel(key, designTask);
-        return geminiResponse(key, model, effort.toUpperCase(), instructions, history);
+        return geminiResponse(key, model, effort.toUpperCase(), instructions, history, { allowLocalCommand: devicePermissions.localAiAllowed, workingDirectory: project.path });
       });
       if (attempt.status === 'ok') {
         selected = { ...attempt, providerId };
