@@ -8,9 +8,16 @@
 
 <a href="../../releases/latest"><img alt="macOS Apple Silicon · DMG" src="https://img.shields.io/badge/T%E1%BA%A3i%20cho-macOS%20%C2%B7%20.dmg-142D3B?style=for-the-badge&logo=apple&logoColor=white" /></a>
 <a href="../../releases/latest"><img alt="Windows x64 · EXE" src="https://img.shields.io/badge/T%E1%BA%A3i%20cho-Windows%20%C2%B7%20.exe-173A4A?style=for-the-badge&logo=windows&logoColor=white" /></a>
+<a href="https://github.com/NguyenPhiLong2k12/eye-orbit-router"><img alt="Mã nguồn công khai trên GitHub" src="https://img.shields.io/badge/M%C3%A3%20ngu%E1%BB%93n-GitHub%20public-315C8C?style=for-the-badge&logo=github&logoColor=white" /></a>
+<a href="../../releases/download/v0.1.0/eye-orbit-router-intro-vi.mp4"><img alt="Xem video giới thiệu 28 giây" src="https://img.shields.io/badge/Xem%20video-28%20gi%C3%A2y-3D78B8?style=for-the-badge&logo=youtube&logoColor=white" /></a>
 
 <br />
 **[Xem bản phát hành mới nhất và tải bộ cài](../../releases/latest)**
+
+<br /><br />
+<a href="../../releases/download/v0.1.0/eye-orbit-router-intro-vi.mp4"><img src="assets/eye-orbit-video-cover.png" alt="Xem video giới thiệu EYE Orbit" width="230" /></a>
+<br />
+**[Xem video](../../releases/download/v0.1.0/eye-orbit-router-intro-vi.mp4)** · **[Mã nguồn EYE Orbit trên GitHub](https://github.com/NguyenPhiLong2k12/eye-orbit-router)**
 
 </div>
 
