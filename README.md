@@ -1,71 +1,78 @@
 <div align="center">
 
-# EYE Orbit
+<img src="assets/eye-orbit-hero.svg" alt="EYE Orbit — giao việc một lần, đúng AI tự hoàn thành" width="100%" />
 
-### Giao việc một lần. EYE Orbit chọn đúng AI.
+### Một yêu cầu. Đúng AI. Làm đến cùng.
 
-Ứng dụng desktop điều phối Claude, ChatGPT/Codex và Gemini — tự phân loại yêu cầu, gửi kèm ngữ cảnh dự án, rồi chuyển provider khi chạm hạn mức.
+**EYE Orbit** là ứng dụng desktop điều phối Claude, ChatGPT/Codex và Gemini cho công việc thật trên máy tính của bạn.
 
-**Windows · macOS Apple Silicon · không cần tự chọn model**
+<a href="../../releases/latest"><img alt="macOS Apple Silicon · DMG" src="https://img.shields.io/badge/T%E1%BA%A3i%20cho-macOS%20%C2%B7%20.dmg-142D3B?style=for-the-badge&logo=apple&logoColor=white" /></a>
+<a href="../../releases/latest"><img alt="Windows x64 · EXE" src="https://img.shields.io/badge/T%E1%BA%A3i%20cho-Windows%20%C2%B7%20.exe-173A4A?style=for-the-badge&logo=windows&logoColor=white" /></a>
+
+<br />
+**[Xem bản phát hành mới nhất và tải bộ cài](../../releases/latest)**
 
 </div>
 
-## ⬇️ Tải ứng dụng
+---
 
-| macOS Apple Silicon | Windows 10/11 x64 |
+## Không cần chọn model. Chỉ cần nói việc cần làm.
+
+EYE Orbit phân loại yêu cầu, chọn provider phù hợp và ưu tiên công cụ có thể trực tiếp hoàn thành công việc. Khi AI cần làm việc với dự án, gửi kèm thư mục hoặc tệp để có đúng ngữ cảnh.
+
+| Việc cần làm | AI ưu tiên |
 |:--|:--|
-| **[Tải bộ cài `.dmg`](../../releases/latest)** | **[Tải bộ cài `.exe`](../../releases/latest)** |
+| Code khó, nhiều logic liên kết | Claude Code → Claude API |
+| Code thường, phân tích và tóm tắt dự án | Codex CLI → OpenAI API |
+| Thiết kế giao diện, hỏi đáp và yêu cầu khác | Gemini CLI → Gemini API |
+| Phân loại, chia nhỏ việc | Groq nếu đã kết nối; nếu không, bộ phân loại cục bộ |
 
-Mở trang **Latest release**, chọn đúng bộ cài trong mục **Assets**. Mỗi bản phát hành gồm `.dmg` cho Mac chip Apple và `.exe` cho Windows.
+Khi tài khoản chạm hạn mức, router thử provider và profile còn dùng được. Nếu không còn lựa chọn khả dụng, khung chat báo rõ.
 
-## EYE Orbit làm gì?
+## Làm việc trực tiếp trên máy
 
-- **Tự chọn AI theo việc:** Claude ưu tiên cho code khó; ChatGPT/Codex cho code thường và tóm tắt; Gemini cho giao diện, hỏi đáp và yêu cầu khác.
-- **Tự chuyển khi cần:** thử các profile đã chọn và chuyển provider khi gặp quota hoặc lỗi kết nối.
-- **Sửa trực tiếp trên máy:** ưu tiên CLI AI đã kết nối; khi bật **Full access** trong Device Access, AI qua CLI hoặc API có thể chạy lệnh và tạo/sửa/xóa tệp theo yêu cầu, trong phạm vi quyền tài khoản macOS/Windows. Thư mục dự án đã chọn cung cấp ngữ cảnh và working directory, không giới hạn quyền ghi.
-- **Dùng công cụ sẵn có:** ưu tiên ứng dụng desktop và CLI đã đăng nhập; API key là phương án dự phòng. Không có AI Browser.
-- **Giữ thông tin đăng nhập an toàn:** key lưu trong kho bảo mật của macOS/Windows; quyền thư mục được cấp rõ ràng trên thiết bị.
+- Kết nối CLI AI hoặc API key trong **Accounts**; router thử công cụ local trước, API sau.
+- Bật **Full access** trong **Device Access** để AI chạy lệnh và tạo, sửa, xóa tệp trong phạm vi tài khoản máy Mac hoặc Windows.
+- Chọn thư mục dự án để gửi nội dung làm ngữ cảnh và đặt working directory. Thư mục đã chọn không giới hạn quyền của AI.
+- Thông tin API key được mã hóa và giữ riêng trên thiết bị. Không có AI Browser.
 
-## Bắt đầu nhanh
+## Bắt đầu trong vài phút
 
-1. Tải bộ cài phù hợp ở mục trên và cài EYE Orbit.
-2. Đăng nhập Google, thêm các profile muốn dùng rồi chọn profile cho phiên chat.
-3. Trong **Accounts**, kết nối Codex/Claude/Gemini CLI hoặc thêm API key tương ứng.
-4. Bật **Full access** trong Device Access để AI có thể tự chạy lệnh và thay đổi tệp; chọn thư mục dự án để gửi ngữ cảnh. Gửi yêu cầu; EYE Orbit ưu tiên công cụ AI có thể thực hiện thay đổi trực tiếp.
+1. Tải `.dmg` cho Mac Apple Silicon hoặc `.exe` cho Windows ở mục **Latest release**.
+2. Mở EYE Orbit, đăng nhập Google và chọn profile dùng cho cuộc trò chuyện.
+3. Trong **Accounts**, kết nối Codex, Claude Code, Gemini CLI hoặc thêm API key.
+4. Bật **Full access** trong **Device Access** nếu muốn AI tự chạy lệnh và sửa tệp. Chọn thư mục dự án rồi gửi yêu cầu.
 
-> Tài khoản Google chỉ dùng để quản lý profile và đồng bộ workspace. Mỗi dịch vụ AI cần được kết nối riêng trong Accounts.
-
-## Định tuyến mặc định
-
-| Loại yêu cầu | Ưu tiên |
-|:--|:--|
-| Code khó, logic liên kết cao | Claude Code → Claude API có công cụ shell |
-| Code thường, tóm tắt dự án | Codex CLI → OpenAI API có công cụ shell |
-| Thiết kế, câu hỏi đơn giản, yêu cầu khác | Gemini CLI/API có công cụ shell |
-| Phân loại và chia bước | Groq API nếu đã kết nối, nếu không dùng bộ phân loại cục bộ |
-
-Model và effort được chọn tự động. Khi các tài khoản cùng loại hết quota, router thử provider còn khả dụng; nếu tất cả đều hết quota, khung chat báo rõ.
+> Google dùng để quản lý profile và đồng bộ workspace. Mỗi dịch vụ AI vẫn cần được kết nối riêng trong **Accounts**.
 
 ## Chạy từ mã nguồn
 
-Cần Node.js và npm. Tạo `.env.local` từ `.env.example`, cấu hình Google Desktop Client ID và URL Cloudflare Worker, sau đó:
+Cần Node.js 22 và npm. Tạo `.env.local` từ `.env.example`, điền Google Desktop Client ID và URL Cloudflare Worker, rồi chạy:
 
 ```sh
 npm install
 npm run desktop:dev
 ```
 
-Google Client Secret chỉ dùng ở phía Cloudflare Worker, không đóng vào ứng dụng desktop. Không commit `.env.local`, API key hoặc credential.
-
-### Đóng gói thủ công
+Đóng gói thủ công:
 
 ```sh
 npm run package:mac:arm64
 npm run package:win
 ```
 
-Các release tag `v*` tự build bộ cài macOS và Windows trên GitHub Actions, sau đó đính `.dmg` và `.exe` vào GitHub Release.
+Các tag release `v*` tự build `.dmg` và `.exe` trên GitHub Actions rồi đính chúng vào GitHub Release. Cần đặt repository variable `VITE_CLOUDFLARE_API_URL` trước khi build release.
+
+Google Client Secret chỉ đặt ở Cloudflare Worker, không đóng vào ứng dụng. Không commit `.env.local`, API key hay credential.
 
 ## Công nghệ
 
-Electron · React · Vite · Cloudflare Workers/D1 · Accessibility API (macOS) · Windows UI Automation.
+Electron · React · Vite · Cloudflare Workers/D1 · macOS Accessibility · Windows UI Automation
+
+<div align="center">
+
+**EYE Orbit — để AI phù hợp tự làm phần việc của mình.**
+
+[Tải cho macOS](../../releases/latest) · [Tải cho Windows](../../releases/latest) · [Xem mã nguồn](.)
+
+</div>

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="480" viewBox="0 0 1400 480" fill="none" role="img" aria-labelledby="title description">
+  <title id="title">EYE Orbit — AI, routed with intent</title>
+  <desc id="description">A luminous eye orbiting a calm, dark desktop workspace.</desc>
+  <defs>
+    <linearGradient id="background" x1="90" y1="22" x2="1320" y2="476" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0C1728"/>
+      <stop offset=".55" stop-color="#07121D"/>
+      <stop offset="1" stop-color="#0A1821"/>
+    </linearGradient>
+    <linearGradient id="eyeLine" x1="150" y1="158" x2="538" y2="333" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#70E8E0"/>
+      <stop offset=".5" stop-color="#51B9ED"/>
+      <stop offset="1" stop-color="#9B9EFF"/>
+    </linearGradient>
+    <linearGradient id="iris" x1="274" y1="165" x2="408" y2="314" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#9FFFF3"/>
+      <stop offset=".48" stop-color="#42D3DB"/>
+      <stop offset="1" stop-color="#537EF1"/>
+    </linearGradient>
+    <radialGradient id="aura" cx="0" cy="0" r="1" gradientTransform="matrix(220 142 -142 220 337 240)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#45CAD7" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#45CAD7" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="42" height="42" patternUnits="userSpaceOnUse">
+      <path d="M42 0H0V42" stroke="#B5D7E9" stroke-opacity=".045"/>
+    </pattern>
+  </defs>
+  <rect width="1400" height="480" rx="32" fill="url(#background)"/>
+  <rect width="1400" height="480" rx="32" fill="url(#grid)"/>
+  <circle cx="340" cy="240" r="208" fill="url(#aura)"/>
+  <circle cx="340" cy="240" r="181" stroke="#86DFE5" stroke-opacity=".12"/>
+  <circle cx="340" cy="240" r="151" stroke="#86DFE5" stroke-opacity=".1" stroke-dasharray="3 9"/>
+  <ellipse cx="340" cy="240" rx="225" ry="83" transform="rotate(-18 340 240)" stroke="#78DDE1" stroke-opacity=".24"/>
+  <ellipse cx="340" cy="240" rx="230" ry="77" transform="rotate(18 340 240)" stroke="#6A9FF2" stroke-opacity=".18"/>
+  <path d="M143 240c55-61 119-92 197-92 78 0 142 31 197 92-55 61-119 92-197 92-78 0-142-31-197-92Z" fill="#091927" stroke="url(#eyeLine)" stroke-width="3"/>
+  <path d="M164 240c48-47 106-70 176-70s128 23 176 70c-48 47-106 70-176 70s-128-23-176-70Z" fill="#0C2431" stroke="#70DDD9" stroke-opacity=".55"/>
+  <circle cx="340" cy="240" r="59" fill="#0B1C2C" stroke="url(#iris)" stroke-width="5"/>
+  <circle cx="340" cy="240" r="43" fill="url(#iris)" fill-opacity=".18" stroke="#7AEEE7" stroke-opacity=".75" stroke-width="2"/>
+  <circle cx="340" cy="240" r="26" fill="#06111E" stroke="#A5FFF2" stroke-opacity=".95" stroke-width="3"/>
+  <circle cx="340" cy="240" r="10" fill="#A4FFF2"/>
+  <circle cx="118" cy="162" r="4" fill="#6DE4DC"/>
+  <circle cx="558" cy="291" r="4" fill="#7A9CFF"/>
+  <circle cx="507" cy="114" r="3" fill="#89EEE6" fill-opacity=".85"/>
+  <path d="M655 94v292" stroke="#7FCBD6" stroke-opacity=".18"/>
+  <text x="720" y="139" fill="#7BE3DC" font-family="Inter,Segoe UI,sans-serif" font-size="18" font-weight="700" letter-spacing="5">YOUR WORKSPACE, IN ORBIT</text>
+  <text x="714" y="226" fill="#F1F8FC" font-family="Inter,Segoe UI,sans-serif" font-size="72" font-weight="750" letter-spacing="-2">EYE Orbit</text>
+  <text x="720" y="280" fill="#B9CCD8" font-family="Inter,Segoe UI,sans-serif" font-size="27" font-weight="500">Giao việc một lần.</text>
+  <text x="720" y="319" fill="#B9CCD8" font-family="Inter,Segoe UI,sans-serif" font-size="27" font-weight="500">Đúng AI, đúng việc, tự hoàn thành.</text>
+  <g font-family="Inter,Segoe UI,sans-serif" font-size="14" font-weight="650" letter-spacing="1.4">
+    <rect x="720" y="352" width="108" height="34" rx="17" fill="#102A37" stroke="#55D5D0" stroke-opacity=".55"/>
+    <text x="774" y="374" text-anchor="middle" fill="#A2F7EB">CLAUDE</text>
+    <rect x="840" y="352" width="116" height="34" rx="17" fill="#102536" stroke="#6BB9EA" stroke-opacity=".55"/>
+    <text x="898" y="374" text-anchor="middle" fill="#C1E8FF">CODEX</text>
+    <rect x="968" y="352" width="112" height="34" rx="17" fill="#191E37" stroke="#9498FF" stroke-opacity=".55"/>
+    <text x="1024" y="374" text-anchor="middle" fill="#D0D0FF">GEMINI</text>
+  </g>
+</svg>
